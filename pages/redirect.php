@@ -15,20 +15,26 @@ $client->setRedirectUri(config_get( 'plugin_GoogleOauth_redirect_uri'));
 $objOAuthService = new Google_Service_Oauth2($client);
 
 if (isset($_GET['code'])) {
-    $client->fetchAccessTokenWithAuthCode($_GET['code']);
-    $_SESSION['access_token'] = $client->getAccessToken();
-    header('Location: ' . filter_var($redirect_uri, FILTER_SANITIZE_URL));
+    $token = $client->fetchAccessTokenWithAuthCode($_GET['code']);
+    if (isset($token['access_token'])) {
+        $_SESSION['access_token'] = $client->getAccessToken();
+    } else {
+        unset($_SESSION['access_token']);
+    }
 }
 
 if (isset($_SESSION['access_token']) && $_SESSION['access_token']) {
     $client->setAccessToken($_SESSION['access_token']);
 }
 
-if ($client->getAccessToken())
-{
+if ($client->getAccessToken()) {
     $userData = $objOAuthService->userinfo->get();
-    $data['userData'] = $userData;
     $_SESSION['access_token'] = $client->getAccessToken();
+}
+
+if (!isset($userData) || empty($userData->email)) {
+    echo "<p>Google authentication failed. Please try again. <br/> <a href='/login_page.php'>Login</a>";
+    return false;
 }
 
 $user_id = user_get_id_by_email( $userData->email );
